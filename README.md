@@ -6,8 +6,9 @@
 
 | 端点 | 说明 |
 |------|------|
-| `https://yuki.github.io/poi-equip-ships-data/index.json` | 元数据（更新时间、条目数） |
-| `https://yuki.github.io/poi-equip-ships-data/initial_equip_ships.json` | 完整数据（~30KB） |
+| `https://aabbcco.github.io/poi-equip-ships-data/index.json` | 元数据（更新时间、条目数） |
+| `https://aabbcco.github.io/poi-equip-ships-data/initial_equip_ships.json` | 装备→舰娘映射 |
+| `https://aabbcco.github.io/poi-equip-ships-data/kaisou_materials.json` | 舰船改造消耗（弹钢/道具/装备） |
 
 ### index.json
 
@@ -90,13 +91,27 @@ const PAGES_BASE = 'https://yuki.github.io/poi-equip-ships-data'
 
 每次更新会重新 clone akashi-list、提取数据、生成 JSON，如有变化则推送到 `gh-pages`。
 
+### 改造消耗数据来源（kaisou_materials.json）
+
+- **api_start2**：https://api.kcwiki.moe/start2 — 改造链、等级、弹钢消耗，以及
+  `api_mst_shipupgrade` 自带的图纸/弹射器/详报/航空兵装/兵装/海外技术/锅炉字段（api 为准）。
+- **en.kancollewiki.net 结构化数据模块**（`Module:Data/Ship/*`、`Module:Data/Equipment/*`）：
+  补齐 api 不携带的开发资材/高速建造材/新型砲熕资材/工厂资源/改修资材，以及
+  2026-11 引入的装备类改造要求（含★条件，如熟练瞭望员★max、电探★+4）。
+
+不再解析游戏客户端 main.js（ooi.moe 镜像已停更，混淆常量漂移曾静默丢失
+开发资材/高速建造材数据；且「偵改装」等新机制的消耗只在 wiki/api 中完整）。
+
+脚本内置抽样断言（由良改二侦、大和改二、白雪改二等），数据退化时 CI 会直接失败。
+
 `force_orphan: true` 保证 `gh-pages` 分支永远只有 1 个 commit，不堆积历史。
 
 ## 文件结构
 
 ```
 main 分支 (开发维护)
-├── scripts/extract.js              # 从 akashi-list HTML 提取数据
+├── scripts/extract.js              # 从 akashi-list HTML 提取装备→舰娘数据
+├── scripts/get_kaisou_materials.py # 从 api_start2 + en-wiki 生成改造消耗
 └── .github/workflows/sync.yml      # CI: cron + dispatch
 
 gh-pages 分支 (CI 自动生成，对外 API)

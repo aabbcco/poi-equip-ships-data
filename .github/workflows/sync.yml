@@ -45,12 +45,9 @@ jobs:
           mkdir -p .tmp/start2
           curl -sSL -o .tmp/start2/api_start2.json https://api.kcwiki.moe/start2
 
-      - name: Download main.js
-        run: curl -sSL -o .tmp/start2/main.js http://ooi.moe/kcs2/js/main.js
-
       - name: Generate kaisou_materials.json
         run: |
-          python3 scripts/get_kaisou_materials.py .tmp/start2/api_start2.json .tmp/start2/main.js .tmp/data/kaisou_materials.json
+          python3 scripts/get_kaisou_materials.py .tmp/start2/api_start2.json .tmp/data/kaisou_materials.json
           if [ ! -f .tmp/data/kaisou_materials.json ]; then
             echo "ERROR: generate kaisou_materials failed"
             exit 1
