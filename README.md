@@ -104,6 +104,14 @@ const PAGES_BASE = 'https://yuki.github.io/poi-equip-ships-data'
 
 脚本内置抽样断言（由良改二侦、大和改二、白雪改二等），数据退化时 CI 会直接失败。
 
+### 过渡期兼容（legacy 899 双发）
+
+旧版插件（≤0.4.0）读不懂 `equipment` 字段，会丢锅炉需求。因此本仓库在过渡期对锅炉边
+**双发**：`equipment [[87,n]]` 与 `consumable [[899,n]]` 并存——旧插件继续显示「缶」，
+新插件把 899 转换回装备 87 并在有真实 equipment 行时忽略镜像，两侧都不会重复计数。
+同时 `index.json` 写入 `kaisou_schema: 2`，供新插件门禁判断远端数据格式
+（低于 2 时插件回退内置 bundle）。待新版插件采用率足够后，双发与 `899` 一并退役。
+
 `force_orphan: true` 保证 `gh-pages` 分支永远只有 1 个 commit，不堆积历史。
 
 ## 文件结构

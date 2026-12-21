@@ -24,6 +24,12 @@ Output schema (one entry per remodel edge, keyed by the pre-remodel form id):
     "equipment":   [[equip_id, count, stars?], ...]   # stars optional;
                   # stars=10 means star-max, stars=N means star N or above
   }
+  Legacy dual-emit (transition period): old plugin releases (<=0.4.0) cannot
+  read the `equipment` field, so every boiler equipment row is mirrored into
+  `consumable` under the legacy pseudo-useitem id 899. The new plugin parser
+  maps 899 back to equipment 87 and drops it whenever the real equipment row
+  is present, so neither side double-counts. Retire this together with the
+  plugin-side LEGACY_CONSUMABLE_ALIASES once adoption is high enough.
 
 Usage: python3 get_kaisou_materials.py <api_start2.json> <output.json>
 """
@@ -59,6 +65,7 @@ CONSUMABLE_FIELDS = [
 CONSUMABLE_TO_FIELDS = [(f.replace('_remodel_', '_remodel_to_'), uid)
                         for f, uid in CONSUMABLE_FIELDS]
 BOILER_EQUIP_ID = 87  # 新型高温高圧缶 is slotitem 87, NOT a useitem
+LEGACY_BOILER_ID = 899  # 旧插件兼容的虚构 useitem id（过渡期双发，勿扩大使用范围）
 
 # wiki field (without _remodel_ prefix) per useitem id, for the fields the
 # api also carries - used for the direction-aware merge below
@@ -418,6 +425,18 @@ def main():
             'equipment': equip,
         }
 
+    # ---------------- legacy dual-emit (transition period) ----------------
+    # mirror boiler equipment rows into consumable under the legacy pseudo id
+    # 899 so old plugin releases (<=0.4.0) keep showing the boiler; the new
+    # plugin parser converts 899 back to equipment 87 and drops the mirror
+    # whenever the real equipment row is present (see docstring)
+    for entry in output.values():
+        boiler_rows = [r for r in entry['equipment'] if r[0] == BOILER_EQUIP_ID]
+        if boiler_rows and not any(c[0] == LEGACY_BOILER_ID
+                                   for c in entry['consumable']):
+            entry['consumable'].append(
+                [LEGACY_BOILER_ID, sum(r[1] for r in boiler_rows)])
+
     # ---------------- sanity assertions (fail loudly, never regress silently)
     def cons_map(sid):
         return {tuple(c) for c in output[sid]['consumable']}
@@ -426,17 +445,25 @@ def main():
         return {tuple(r) for r in output[sid]['equipment']}
 
     errors = []
-    if '488' not in output:
-        errors.append('488 (Yura Kai Ni -> Kai Ni Tei) missing')
-    else:
-        if cons_map('488') != {(3, 55), (2, 22), (104, 3)}:
-            errors.append('488 consumable mismatch: %s' % sorted(cons_map('488')))
-        if equip_map('488') != {(129, 1, 10), (30, 1, 4)}:
-            errors.append('488 equipment mismatch: %s' % sorted(equip_map('488')))
+    EXPECTED_TEI = {
+        '158': ({(3, 55), (2, 22), (104, 3)}, {(129, 1, 10), (28, 1, 4)}),
+        '264': ({(3, 120), (2, 36), (104, 4)}, {(129, 2, 10), (30, 1, 4)}),
+        '488': ({(3, 55), (2, 22), (104, 3)}, {(129, 1, 10), (30, 1, 4)}),
+        '649': ({(3, 36), (2, 18), (104, 2)}, {(129, 1, 10), (28, 1, 4)}),
+    }
+    for sid, (cons, equip) in EXPECTED_TEI.items():
+        if sid not in output:
+            errors.append('%s missing' % sid)
+        else:
+            if cons_map(sid) != cons:
+                errors.append('%s consumable mismatch: %s' % (sid, sorted(cons_map(sid))))
+            if equip_map(sid) != equip:
+                errors.append('%s equipment mismatch: %s' % (sid, sorted(equip_map(sid))))
     if '136' not in output:
         errors.append('136 (Yamato Kai -> Kai Ni) missing')
     else:
-        if cons_map('136') != {(58, 3), (78, 1), (75, 3)}:
+        # (899, 2) is the legacy dual-emit mirror of the boiler equipment row
+        if cons_map('136') != {(58, 3), (78, 1), (75, 3), (899, 2)}:
             errors.append('136 consumable mismatch: %s' % sorted(cons_map('136')))
         if equip_map('136') != {(87, 2)}:
             errors.append('136 equipment mismatch: %s' % sorted(equip_map('136')))
@@ -448,10 +475,12 @@ def main():
     if '151' not in output or not {(58, 2), (78, 1), (94, 2)} <= cons_map('151'):
         errors.append('151 (Haruna Kai Ni -> Kai Ni Otsu) api merge lost: %s'
                       % sorted(cons_map('151')))
+    # legacy 899 is allowed ONLY alongside a real boiler equipment row
     for sid, entry in output.items():
+        has_boiler_equip = any(r[0] == BOILER_EQUIP_ID for r in entry['equipment'])
         for c in entry['consumable']:
-            if c[0] == 899:
-                errors.append('bogus useitem id 899 in %s' % sid)
+            if c[0] == LEGACY_BOILER_ID and not has_boiler_equip:
+                errors.append('legacy boiler id 899 without equipment row in %s' % sid)
     if fallback_edges > 8:
         errors.append('too many api-fallback edges (%d) - wiki data incomplete?'
                        % fallback_edges)
