@@ -93,16 +93,10 @@ const PAGES_BASE = 'https://yuki.github.io/poi-equip-ships-data'
 
 ### 改造消耗数据来源（kaisou_materials.json）
 
-- **api_start2**：https://api.kcwiki.moe/start2 — 改造链、等级、弹钢消耗，以及
-  `api_mst_shipupgrade` 自带的图纸/弹射器/详报/航空兵装/兵装/海外技术/锅炉字段（api 为准）。
-- **en.kancollewiki.net 结构化数据模块**（`Module:Data/Ship/*`、`Module:Data/Equipment/*`）：
-  补齐 api 不携带的开发资材/高速建造材/新型砲熕资材/工厂资源/改修资材，以及
-  2026-11 引入的装备类改造要求（含★条件，如熟练瞭望员★max、电探★+4）。
+- **api_start2**：`https://raw.githubusercontent.com/Tibowl/api_start2/master/start2.json` — 改造链、等级、弹钢消耗及 `api_mst_shipupgrade` 基础字段（相比 `api.kcwiki.moe/start2` 维护当天即同步）。
+- **官方游戏客户端 `main.js`**：`https://w01y.kancolle-server.com/kcs2/js/main.js` — 通过 `scripts/get_kaisou_materials.js` 动态反混淆字符串表并在 Node `vm` 沙箱中直接执行 `ShipUpgradeModel`、`ShipUpgradeModelHolder`、`KaizoValidateModel` 映射表及 `convertSlotItem` 装备映射表（不依赖混淆变量名与偏移常量）。覆盖全部消耗品（开发资材/高速建造材/新型砲熕资材/工厂资源/改修资材等）及装备类改造要求（含★条件，如熟练瞭望员★max、电探★+4、新型高温高圧缶等）。
 
-不再解析游戏客户端 main.js（ooi.moe 镜像已停更，混淆常量漂移曾静默丢失
-开发资材/高速建造材数据；且「偵改装」等新机制的消耗只在 wiki/api 中完整）。
-
-脚本内置抽样断言（由良改二侦、大和改二、白雪改二等），数据退化时 CI 会直接失败。
+脚本内置抽样断言（由良改二偵、川内改二偵、高波改二偵、青葉改偵、大和改二、白雪改二、以及 2026-12-18 新增的五月雨改補/時津風改二/嵐改襲/萩風改偵/伊58改哨等），并拦截未知消耗字段与虚拟装备 ID 泄漏，数据退化时 CI 会直接失败。
 
 ### 过渡期兼容（legacy 899 双发）
 
@@ -119,7 +113,7 @@ const PAGES_BASE = 'https://yuki.github.io/poi-equip-ships-data'
 ```
 main 分支 (开发维护)
 ├── scripts/extract.js              # 从 akashi-list HTML 提取装备→舰娘数据
-├── scripts/get_kaisou_materials.py # 从 api_start2 + en-wiki 生成改造消耗
+├── scripts/get_kaisou_materials.js # 从 Tibowl/api_start2 + 官方 main.js 生成改造消耗
 └── .github/workflows/sync.yml      # CI: cron + dispatch
 
 gh-pages 分支 (CI 自动生成，对外 API)
